@@ -14,6 +14,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Commands.class)
 public abstract class HarnessMixin {
+    //#if MC >= 260400
+    @Inject(method = "registerVanillaCommands", at = @At("RETURN"))
+    private static void loanharness$register(CommandDispatcher<CommandSourceStack> dispatcher, Commands.CommandSelection selection,
+            net.minecraft.commands.CommandBuildContext context, CallbackInfo ci) {
+        Harness.register(dispatcher);
+    }
+    //#else
     @Shadow
     @Final
     private CommandDispatcher<CommandSourceStack> dispatcher;
@@ -22,5 +29,6 @@ public abstract class HarnessMixin {
     private void loanharness$register(CallbackInfo ci) {
         Harness.register(dispatcher);
     }
+    //#endif
 }
 //#endif

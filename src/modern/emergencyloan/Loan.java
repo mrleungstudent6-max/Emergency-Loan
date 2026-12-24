@@ -1,7 +1,6 @@
 package emergencyloan;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.util.HashMap;
 import java.util.Map;
@@ -10,6 +9,11 @@ import java.util.WeakHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+//#if MC >= 260400
+import net.minecraft.commands.arguments.IntegerArgument;
+//#else
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+//#endif
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 //#if MC < 11900
@@ -76,8 +80,13 @@ public final class Loan {
             .then(Commands.literal("repay")
                 .then(Commands.literal("all")
                     .executes(c -> repay(c.getSource().getPlayerOrException(), Integer.MAX_VALUE)))
+                //#if MC >= 260400
+                .then(Commands.argument("xp", IntegerArgument.integer(1))
+                    .executes(c -> repay(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "xp"))))));
+                //#else
                 .then(Commands.argument("xp", IntegerArgumentType.integer(1))
                     .executes(c -> repay(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "xp"))))));
+                //#endif
     }
 
     private static int menu(ServerPlayer player) {

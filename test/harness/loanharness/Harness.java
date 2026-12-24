@@ -25,10 +25,12 @@ import net.minecraft.world.level.storage.TagValueInput;
 public final class Harness {
     private static final GameProfile PROFILE = new GameProfile(UUID.fromString("00000000-0000-4000-8000-00000000abcd"), "Mock");
     private static ServerPlayer player;
+    private static CommandDispatcher<CommandSourceStack> dispatcher;
 
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+    public static void register(CommandDispatcher<CommandSourceStack> d) {
+        dispatcher = d;
         var root = Commands.literal("loantest");
-        root.then(step("one", Harness::one)).then(step("two", Harness::two)).then(step("three", Harness::three));
+        root.then(step("one", Harness::one)).then(step("two", Harness::two)).then(step("three", Harness::three)).then(step("four", Harness::four));
         dispatcher.register(root);
     }
 
@@ -68,8 +70,9 @@ public final class Harness {
         }
     }
 
-    private static void loan(MinecraftServer server, String args) {
-        server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "loan " + args);
+    /** Straight through the dispatcher: performPrefixedCommand would only queue it behind /loantest. */
+    private static void loan(MinecraftServer server, String args) throws Exception {
+        dispatcher.execute("loan " + args, player.createCommandSourceStack());
         ticks();
     }
 
@@ -103,7 +106,7 @@ public final class Harness {
         return n;
     }
 
-    private static void one(MinecraftServer server) {
+    private static void one(MinecraftServer server) throws Exception {
         join(server);
         state(20, 0);
         loan(server, "borrow pickaxe");
@@ -143,7 +146,7 @@ public final class Harness {
     }
 
     /** After a server restart. */
-    private static void three(MinecraftServer server) {
+    private static void three(MinecraftServer server) throws Exception {
         join(server);
         check("max health after restart", player.getMaxHealth(), 3.5);
         int before = (int) xp();
@@ -157,6 +160,10 @@ public final class Harness {
         loan(server, "borrow pickaxe");
         state(17, before + 3350);
         check("pickaxe in full inventory", count(Items.IRON_PICKAXE), 0);
+    }
+
+    /** A few ticks later, once the dropped item is really in the world. */
+    private static void four(MinecraftServer server) {
         int dropped = 0;
         for (Entity e : server.overworld().getAllEntities()) {
             dropped += e instanceof ItemEntity item && item.getItem().is(Items.IRON_PICKAXE) ? 1 : 0;

@@ -3,7 +3,7 @@ package emergencyloan;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.common.MinecraftForge;
-//#if MC >= 11400
+//#if MC >= 11404
 import net.minecraftforge.event.TickEvent;
 //#else
 import net.minecraftforge.fml.common.gameevent.TickEvent;

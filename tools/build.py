@@ -19,8 +19,8 @@ VERSION = "1.0.0"
 OUT = ROOT / "dist"
 WORK = env.CACHE / "work"
 PRIMS = dict(void="V", boolean="Z", byte="B", char="C", short="S", int="I", long="J", float="F", double="D")
-# Mojang published no mappings before 1.14.4; intermediary / SRG names are stable, so the 1.14.4 build is reused.
-REUSE = {"1.14": "1.14.4", "1.14.1": "1.14.4", "1.14.2": "1.14.4", "1.14.3": "1.14.4"}
+# Mojang published no names before 1.14.4. Fabric's runtime names are stable, so the 1.14.4 jar runs there as it is.
+REUSE = {("fabric", v): "1.14.4" for v in ("1.14", "1.14.1", "1.14.2", "1.14.3")}
 
 
 def runtime_names(loader, mc):
@@ -146,7 +146,7 @@ def mcp_names(which):
 
 def write_old_mappings(target, dest):
     """Versions Mojang never published names for. SRG ids never change between versions, so better names can be borrowed:
-    1.7.10 - 1.12.2 use the MCP names of 1.12 on top of their own, 1.13.2 uses the Mojang names of 1.14.4."""
+    1.7.10 - 1.12.2 use the MCP names of 1.12 on top of their own, 1.13.2 - 1.14.3 use the Mojang names of 1.14.4."""
     loader, mc, ver = target
     if legacy(mc):
         z = env.fetch(f"https://maven.minecraftforge.net/de/oceanlabs/mcp/mcp/{mc}/mcp-{mc}-srg.zip", env.CACHE / f"dl/mcp-{mc}.zip")
@@ -350,9 +350,8 @@ def resources(loader, mc):
     if n >= 12002 and not (neo and n >= 12005):
         mod += 'displayTest="IGNORE_ALL_VERSION"\n'
     mod += f"description='''{info['desc']}'''\n"
-    need = 'type="required"' if neo else "mandatory=true"
-    rng = "[1.14.2,1.14.4]" if mc == "1.14.4" else f"[{mc}]"
-    deps = f'[[dependencies.emergency_loan]]\nmodId="minecraft"\n{need}\nversionRange="{rng}"\nordering="NONE"\nside="BOTH"\n'
+    need = 'type="required"' if neo and n >= 12004 else "mandatory=true"
+    deps = f'[[dependencies.emergency_loan]]\nmodId="minecraft"\n{need}\nversionRange="[{mc}]"\nordering="NONE"\nside="BOTH"\n'
     with zipfile.ZipFile(env.CACHE / f"dl/server-{mc}.jar") as z:
         pv = json.loads(z.read("version.json"))["pack_version"] if "version.json" in z.namelist() else 4
     if isinstance(pv, int):
@@ -416,8 +415,8 @@ def build(target):
     loader, mc, _ = target
     OUT.mkdir(exist_ok=True)
     out = OUT / jar_name(loader, mc)
-    if mc in REUSE:
-        src = OUT / jar_name(loader, REUSE[mc])
+    if target[:2] in REUSE:
+        src = OUT / jar_name(loader, REUSE[target[:2]])
         shutil.copy(src, out)
         return out
     game, libs, mappings = classpath(target)
@@ -463,7 +462,7 @@ if __name__ == "__main__":
     bad = 0
     for reuse in (False, True):     # reused jars need their source jar first
         with ThreadPoolExecutor(int(os.environ.get("LOAN_JOBS", "4"))) as ex:
-            for t, err in ex.map(go, [t for t in ts if (t[1] in REUSE) == reuse]):
+            for t, err in ex.map(go, [t for t in ts if (t[:2] in REUSE) == reuse]):
                 bad += bool(err)
                 print("FAIL" if err else "ok  ", t[0], t[1], *([err] if err else []), flush=True)
     print(f"{len(ts) - bad}/{len(ts)} built into {OUT}")

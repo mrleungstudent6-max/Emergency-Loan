@@ -14,6 +14,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Commands.class)
 public abstract class CommandsMixin {
+    //#if MC >= 260400
+    @Inject(method = "registerVanillaCommands", at = @At("RETURN"))
+    private static void emergencyloan$register(CommandDispatcher<CommandSourceStack> dispatcher, Commands.CommandSelection selection,
+            net.minecraft.commands.CommandBuildContext context, CallbackInfo ci) {
+        Loan.register(dispatcher);
+    }
+    //#else
     @Shadow
     @Final
     private CommandDispatcher<CommandSourceStack> dispatcher;
@@ -22,5 +29,6 @@ public abstract class CommandsMixin {
     private void emergencyloan$register(CallbackInfo ci) {
         Loan.register(dispatcher);
     }
+    //#endif
 }
 //#endif

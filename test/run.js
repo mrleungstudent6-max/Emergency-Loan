@@ -25,11 +25,12 @@ async function until (what, fn, ms = 15000) {
 const jvm = ['-Xmx1G', '-XX:TieredStopAtLevel=1', '-XX:+UseSerialGC']   // quick start matters more than speed here
 
 function startServer (dir, loader, mc, java, n, port) {
-  const jdk = path.join(cache, 'jdk', String(java))
+  // Forge for 1.16.1 - 1.16.4 itself crashes on Java 8u321 and newer.
+  const jdk = path.join(cache, 'jdk', loader === 'forge' && n > 11600 && n < 11605 ? '8u312' : String(java))
   const env = { ...process.env, JAVA_HOME: jdk, PATH: path.join(jdk, 'bin') + ':' + process.env.PATH }
   let cmd, args
   if (loader === 'fabric') [cmd, args] = ['java', [...jvm, '-jar', 'fabric-server.jar', 'nogui']]
-  else if (n < 11700) [cmd, args] = ['java', [...jvm, '-jar', fs.readdirSync(dir).find(f => /^forge-.*\.jar$/.test(f)), 'nogui']]
+  else if (n < 11700 || !fs.existsSync(path.join(dir, 'run.sh'))) [cmd, args] = ['java', [...jvm, '-jar', fs.readdirSync(dir).find(f => /^forge-.*\.jar$/.test(f)) || 'missing-forge.jar', 'nogui']]
   else { fs.writeFileSync(path.join(dir, 'user_jvm_args.txt'), jvm.join('\n') + '\n'); [cmd, args] = ['bash', ['run.sh', 'nogui']] }
   const p = spawn(cmd, args, { cwd: dir, env, detached: true })
   const s = { log: '', exited: false }
@@ -37,10 +38,13 @@ function startServer (dir, loader, mc, java, n, port) {
   running.add(p)
   p.on('exit', () => { s.exited = true; running.delete(p) })
   s.cmd = c => p.stdin.write(c + '\n')
-  s.ready = () => until('server start', () => {
-    if (s.exited) throw new Error('server crashed')
-    return /Done \([\d.,]+s\)!/.test(s.log)
-  }, 240000)
+  s.ready = async () => {
+    await until('server start', () => {
+      if (s.exited) throw new Error('server crashed')
+      return /Done \([\d.,]+s\)!/.test(s.log)
+    }, 240000)
+    await sleep(2000)   // some Forge versions still refuse players right after "Done"
+  }
   s.stop = async () => {
     if (s.exited) return
     s.cmd('stop')
@@ -143,29 +147,32 @@ async function play (s, launch, version, port, n, spoof) {
   s.cmd(old ? 'xp 350 Bot' : 'xp add Bot 350 points'); await until('350 xp', () => points(bot) === 350 || points(bot))
   await say('/loan repay 150', '尚欠 16.5'); await until('200 xp', () => points(bot) === 200 || points(bot))
   await health(3.5)
+  // Spend the rest too, so that no XP orbs from the death below disturb the later counts.
+  await say('/loan repay 999', '尚欠 14.5'); await until('0 xp', () => points(bot) === 0 || points(bot)); await health(5.5)
 
   // Dying does not clear the debt.
   let respawned = false; bot.once('respawn', () => { respawned = true })
-  if (n < 10800) bot.chat('/kill'); else s.cmd('kill Bot'); await until('respawn', () => respawned)
-  await sleep(1500); await health(3.5)
-  await say('/loan', '已抵押生命上限: 16.5')
+  if (n < 10800) { s.cmd('op Bot'); await sleep(500); bot.chat('/kill') } else s.cmd('kill Bot')
+  await until('respawn', () => respawned)
+  await sleep(1500); await health(5.5)
+  await say('/loan', '已抵押生命上限: 14.5')
 
   // Neither does a server restart.
   bot.quit(); await sleep(500); await s.stop()
   s = launch(); await s.ready()
   try {
     bot = await join(port, version, spoof)
-    await health(3.5)
-    await say('/loan', '已抵押生命上限: 16.5')
+    await health(5.5)
+    await say('/loan', '已抵押生命上限: 14.5')
     const before = points(bot)
     s.cmd(old ? 'xp 5000 Bot' : 'xp add Bot 5000 points'); await until('5000 xp', () => points(bot) === before + 5000 || points(bot))
-    await say('/loan repay all', '尚欠 0'); await until('cost 1650 xp', () => points(bot) === before + 3350 || points(bot))
+    await say('/loan repay all', '尚欠 0'); await until('cost 1450 xp', () => points(bot) === before + 3550 || points(bot))
     s.cmd(old ? `effect Bot ${n < 10800 ? 6 : 'minecraft:instant_health'} 1 5` : 'effect give Bot minecraft:instant_health 1 5'); await health(20)
     await say('/loan repay all', '你冇欠債')
 
     // A full inventory drops the item instead of eating it.
     s.cmd('clear Bot'); for (let i = 0; i < 36; i++) s.cmd('give Bot minecraft:stone 64'); await has('stone', 2304)
-    let drops = 0; const seen = []; bot.on('entitySpawn', e => { seen.push(e.name + '/' + e.displayName); if (/^item$/i.test(e.name || e.displayName)) drops++ })
+    let drops = 0; const seen = []; bot.on('entitySpawn', e => { seen.push(e.name + '/' + e.displayName); if (/^item([_ ]stack)?$/i.test(e.name || e.displayName)) drops++ })
     await say('/loan borrow pickaxe', '共欠 3'); await health(17)
     await until('item dropped', () => drops === 1 || `${drops}, saw ${seen}`)
     bot.quit()
@@ -182,7 +189,7 @@ async function playMock (s, launch) {
     }, 20000)
   }
   await step('one'); await step('two'); await s.stop()
-  s = launch(); await s.ready(); await step('three')
+  s = launch(); await s.ready(); await step('three'); await sleep(2000); await step('four')
 }
 
 async function test ([loader, mc, java, n], port) {

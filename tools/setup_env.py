@@ -34,7 +34,8 @@ def jdk(major):
     """Path to bin/ of a JDK, downloading Temurin when needed."""
     home = CACHE / "jdk" / str(major)
     if not (home / "bin/javac").exists():
-        tgz = fetch(f"https://api.adoptium.net/v3/binary/latest/{major}/ga/linux/x64/jdk/hotspot/normal/eclipse",
+        which = "version/jdk8u312-b07" if major == "8u312" else f"latest/{major}/ga"
+        tgz = fetch(f"https://api.adoptium.net/v3/binary/{which}/linux/x64/jdk/hotspot/normal/eclipse",
                     CACHE / f"dl/jdk{major}.tgz")
         tmp = CACHE / f"jdk/tmp{major}"
         shutil.rmtree(tmp, ignore_errors=True)
@@ -110,7 +111,7 @@ def install(target):
 if __name__ == "__main__":
     from concurrent.futures import ThreadPoolExecutor
     from targets import all_targets
-    for v in (8, 16, 17, 21, 25):
+    for v in (8, "8u312", 16, 17, 21, 25):
         jdk(v)
     tiny_remapper()
 
