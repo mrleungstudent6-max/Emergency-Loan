@@ -1,0 +1,6 @@
+{
+  "name": "emergency-loan-test",
+  "private": true,
+  "description": "Starts real servers and plays the mod with a bot",
+  "dependencies": { "mineflayer": "4.39.1" }
+}
