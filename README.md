@@ -1,31 +1,31 @@
 # Emergency Loan 緊急借貸
 
-Minecraft mod:冇工具、冇材料嗰陣,用**生命上限**做抵押借物資,之後用 **XP** 贖回。
+Minecraft mod:死咗、冇工具、冇材料?即刻攞緊急物資。**有 XP 就直接用 XP 畀,冇 XP 就用生命上限抵押。**
 
-| 指令 | 借到 | 生命上限 | 贖回要 |
+| 指令 | 攞到 | 用 XP 畀 | 冇 XP 就扣生命上限 |
 |---|---|---|---|
-| `/loan borrow pickaxe` | 鐵鎬 ×1 | −3 | 300 XP |
-| `/loan borrow axe` | 鐵斧 ×1 | −3 | 300 XP |
-| `/loan borrow wood` | 橡木材 ×64 | −2 | 200 XP |
-| `/loan borrow dirt` | 泥土 ×64 | −1 | 100 XP |
+| `/loan borrow pickaxe` | 鐵鎬 ×1 | 300 | −3 |
+| `/loan borrow axe` | 鐵斧 ×1 | 300 | −3 |
+| `/loan borrow wood` | 橡木材 ×64 | 200 | −2 |
+| `/loan borrow dirt` | 泥土 ×64 | 100 | −1 |
 
-- `/loan`:打開選單,可以直接撳 **[借]** 同 **[全部還清]**
-- `/loan repay <XP>`:還一部分,1 點 XP = 0.01 生命上限
-- `/loan repay all`:用手上嘅 XP 盡量還
+打 `/loan` 開選單,撳 **[Borrow]** 就得。
 
 1 生命上限 = 1 HP = 半粒心,預設玩家有 20。
 
 ## 規則
 
-- 借完最少要剩返 2 生命上限(1 粒心),所以最多欠 18。
+- 先扣 XP,唔夠嘅部分先扣生命上限(1 XP = 0.01 生命上限)。
+- 欠住生命上限嗰陣,之後賺到嘅 XP 會**自動**贖回,唔使打指令。還清之前 XP 儲唔起。
+- 最少要剩返 2 生命上限(1 粒心),所以最多欠 18。
 - 死亡、重新登入、重開 server 都**唔會**清走債務。
-- 只扣實際用到嘅 XP,唔會多扣。XP 係計**點數**,唔係等級。
+- XP 係計**點數**,唔係等級。
 - 背包滿咗,物品會跌喺腳邊。
 - 裝備同藥水額外加嘅生命上限唔可以用嚟抵押。
 
 ## 安裝
 
-1. 喺 [`dist/`](dist) 揀同你 **loader + Minecraft 版本**一樣嘅 jar,例如 `emergency-loan-1.0.0+fabric-1.20.1.jar`。
+1. 喺 [`dist/`](dist) 揀同你 **loader + Minecraft 版本**一樣嘅 jar,例如 `emergency-loan-1.1.0+fabric-1.20.1.jar`。
 2. 放入 `mods/`。
 
 唔使 Fabric API。多人遊戲只需要 server 裝;單人遊戲就裝喺自己部機。
@@ -36,14 +36,14 @@ Minecraft mod:冇工具、冇材料嗰陣,用**生命上限**做抵押借物資,
 | Forge | 1.7.10、1.8、1.8.8、1.8.9、1.9、1.9.4、1.10、1.10.2、1.11、1.11.2、1.12 – 1.12.2、1.13.2、1.14.2 – 26.4.1(Forge 冇出過 1.16、1.17、1.20.5、1.21.2) |
 | NeoForge | 1.20.2 – 26.4.1 |
 
-共 132 個 jar,每個都喺對應版本嘅真 server 上完整測試過。Forge 1.16.1 – 1.16.4 本身喺 Java 8u321 或以上會 crash(同呢個 mod 無關),要用較舊嘅 Java 8。
+1.1.0 共 132 個 jar(`dist/` 入面仲有舊版 1.0.0,請揀檔名係 1.1.0 嘅),每個都喺對應版本嘅真 server 上完整測試過。Forge 1.16.1 – 1.16.4 本身喺 Java 8u321 或以上會 crash(同呢個 mod 無關),要用較舊嘅 Java 8。
 
 ## 設定
 
 第一次開遊戲會產生 `config/emergency_loan.properties`:
 
 ```properties
-language=zh_tw
+language=en_us
 health_per_xp=0.01
 min_max_health=2
 offer.pickaxe=minecraft:iron_pickaxe,1,3
@@ -54,13 +54,13 @@ offer.dirt=minecraft:dirt,64,1
 
 - `offer.<名>=<物品 ID>,<數量>,<生命上限>`,可以自由加減。想「木材」係原木就改做 `minecraft:oak_log`(1.12.2 或以前係 `minecraft:log`)。
 - 改完重開遊戲;1.16 或以上亦可以用 `/reload`。
-- 英文介面:`language=en_us`。
+- 預設係英文;中文介面:`language=zh_tw`。由 1.0.0 升級會保留舊設定檔嘅語言。
 
 ## 平衡分析
 
 **原本數值可以玩,而且冇得靠佢賺,但前期偏狠、後期偏易。**
 
-| 還款 | XP | 大約等於(每隻殭屍 5 XP) |
+| 物品 | XP | 大約等於(每隻殭屍 5 XP) |
 |---|---|---|
 | 泥土 | 100 | 20 隻 |
 | 木材 | 200 | 40 隻 |
@@ -84,7 +84,7 @@ offer.dirt=minecraft:dirt,64,0.5
 
 即係鐵工具 150 XP、木材 50 XP、泥土 25 XP。如果 server 有刷怪塔,就保留 `health_per_xp=0.01`。
 
-1.7.10 嘅升級曲線唔同(30 級只需 825 XP),但 mod 計點數,所以贖回價一樣。
+1.7.10 嘅升級曲線唔同(30 級只需 825 XP),但 mod 計點數,所以價錢一樣。
 
 ## 自己建置
 
@@ -96,7 +96,7 @@ python3 tools/build.py fabric-1.20.1
 
 唔加參數就 build 全部,只寫 `forge` 就 build 一個 loader。
 
-測試會開真 server,用 bot 行一次「借 → 到下限 → 還 → 死亡 → 重開 server → 還清 → 背包滿」。26.2 或以上未有 bot 支援,改用 server 內嘅模擬玩家,要先 build 測試 mod:
+測試會開真 server,用 bot 行一次「用 XP 買 → 用生命上限借 → 到下限 → 自動贖回 → 死亡 → 重開 server → 還清 → 背包滿」。26.2 或以上未有 bot 支援,改用 server 內嘅模擬玩家,要先 build 測試 mod:
 
 ```bash
 npm install --prefix test

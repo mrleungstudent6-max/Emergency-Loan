@@ -9,11 +9,6 @@ import java.util.WeakHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-//#if MC >= 260400
-import net.minecraft.commands.arguments.IntegerArgument;
-//#else
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-//#endif
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 //#if MC < 11900
@@ -76,25 +71,14 @@ public final class Loan {
         }
         dispatcher.register(Commands.literal("loan")
             .executes(c -> menu(c.getSource().getPlayerOrException()))
-            .then(borrow)
-            .then(Commands.literal("repay")
-                .then(Commands.literal("all")
-                    .executes(c -> repay(c.getSource().getPlayerOrException(), Integer.MAX_VALUE)))
-                //#if MC >= 260400
-                .then(Commands.argument("xp", IntegerArgument.integer(1))
-                    .executes(c -> repay(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "xp"))))));
-                //#else
-                .then(Commands.argument("xp", IntegerArgumentType.integer(1))
-                    .executes(c -> repay(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "xp"))))));
-                //#endif
+            .then(borrow));
     }
 
     private static int menu(ServerPlayer player) {
         int debt = debt(player);
         send(player, text(t("=== 緊急借貸 ===", "=== Emergency Loan ==="), ChatFormatting.GOLD));
         send(player, text(t("已抵押生命上限: ", "Max health owed: ") + hp(debt)
-            + t(" | 還清需要 ", " | XP to clear: ") + xpFor(debt) + t(" XP | 你有 ", " | You have: ") + totalXp(player) + " XP",
-            ChatFormatting.GRAY));
+            + t(" | 你有 ", " | You have: ") + totalXp(player) + " XP", ChatFormatting.GRAY));
         for (LoanConfig.Offer offer : config.offers.values()) {
             ItemStack stack = stack(offer);
             if (stack.isEmpty()) {
@@ -102,12 +86,11 @@ public final class Loan {
             }
             send(player, button(t("[借] ", "[Borrow] "), "/loan borrow " + offer.name, ChatFormatting.GREEN)
                 .append(stack.getHoverName())
-                .append(text(" x" + offer.count + "  -" + hp(offer.cost) + t(" 生命上限", " max health")
-                    + " (" + xpFor(offer.cost) + " XP)", ChatFormatting.RED)));
+                .append(text(" x" + offer.count + "  " + xpFor(offer.cost) + t(" XP 或 -", " XP or -") + hp(offer.cost)
+                    + t(" 生命上限", " max health"), ChatFormatting.RED)));
         }
         if (debt > 0) {
-            send(player, button(t("[全部還清]", "[Repay all]"), "/loan repay all", ChatFormatting.AQUA)
-                .append(text(t("  或者用 /loan repay <XP>", "  or use /loan repay <XP>"), ChatFormatting.GRAY)));
+            send(player, text(t("之後賺到嘅 XP 會自動贖回生命上限。", "XP you earn now buys your max health back automatically."), ChatFormatting.AQUA));
         }
         return 1;
     }
@@ -121,11 +104,18 @@ public final class Loan {
         AttributeInstance health = maxHealth(player);
         // Equipment or effects that add health are not collateral; ones that remove health do count.
         int limit = (int) Math.round(Math.min(health.getBaseValue(), health.getValue() + debt / 100.0) * 100);
-        if (limit - debt - offer.cost < config.minMaxHealth) {
-            return fail(player, t("生命上限唔夠抵押,最少要剩返 ", "Not enough max health; you must keep at least ")
+        // XP pays first; only what it cannot cover is taken from max health.
+        int have = totalXp(player);
+        int paid = (int) Math.min(offer.cost, (long) have * config.healthPerXp);
+        int loan = offer.cost - paid;
+        if (loan > 0 && limit - debt - loan < config.minMaxHealth) {
+            return fail(player, t("XP 同生命上限都唔夠,最少要剩返 ", "Not enough XP or max health; you must keep at least ")
                 + hp(config.minMaxHealth) + t("。", "."));
         }
-        setDebt(player, debt + offer.cost);
+        if (paid > 0) {
+            setTotalXp(player, have - xpFor(paid));
+        }
+        setDebt(player, debt + loan);
         Component name = stack.getHoverName();
         //#if MC >= 11700
         boolean added = player.getInventory().add(stack);
@@ -140,27 +130,28 @@ public final class Loan {
             //#endif
         }
         send(player, text(t("已借 ", "Borrowed "), ChatFormatting.GREEN).append(name)
-            .append(text(" x" + offer.count + t(",生命上限 -", ", max health -") + hp(offer.cost)
-                + t("。共欠 ", ". Total owed: ") + hp(debt + offer.cost), ChatFormatting.GREEN)));
+            .append(text(" x" + offer.count + (paid > 0 ? ", -" + xpFor(paid) + " XP" : "")
+                + (loan > 0 ? t(", 生命上限 -", ", max health -") + hp(loan) : "")
+                + t("。共欠 ", ". Total owed: ") + hp(debt + loan), ChatFormatting.GREEN)));
         return 1;
     }
 
-    private static int repay(ServerPlayer player, int xp) {
-        int debt = debt(player);
-        if (debt == 0) {
-            return fail(player, t("你冇欠債。", "You have no debt."));
+    /** While something is owed, every bit of XP goes straight into buying max health back. */
+    private static void collect(ServerPlayer player, int debt) {
+        if (player.experienceLevel == 0 && player.experienceProgress <= 0) {
+            return;
         }
         int have = totalXp(player);
-        int spend = Math.min(Math.min(xp, have), xpFor(debt));
+        int spend = Math.min(have, xpFor(debt));
         if (spend <= 0) {
-            return fail(player, t("你冇 XP 可以還。", "You have no XP to repay with."));
+            return;
         }
-        int restored = (int) Math.min(debt, (long) spend * config.healthPerXp);
+        int left = debt - (int) Math.min(debt, (long) spend * config.healthPerXp);
         setTotalXp(player, have - spend);
-        setDebt(player, debt - restored);
-        send(player, text(t("用咗 ", "Spent ") + spend + t(" XP,贖回生命上限 +", " XP, max health +") + hp(restored)
-            + t("。尚欠 ", ". Still owed: ") + hp(debt - restored), ChatFormatting.AQUA));
-        return spend;
+        setDebt(player, left);
+        if (left == 0) {
+            send(player, text(t("已還清,生命上限全部返晒嚟!", "Loan repaid. Your max health is fully restored!"), ChatFormatting.AQUA));
+        }
     }
 
     // ---- debt ----
@@ -168,7 +159,11 @@ public final class Loan {
     /** Called every tick for every player: restores the debt after respawn and keeps the health modifier in step. */
     public static void tick(ServerPlayer player) {
         if (player.isAlive()) {
-            apply(player, debt(player));
+            int debt = debt(player);
+            apply(player, debt);
+            if (debt > 0) {
+                collect(player, debt);
+            }
         }
     }
 

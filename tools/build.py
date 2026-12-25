@@ -15,7 +15,7 @@ import setup_env as env
 from targets import MCP_NAMES, all_targets, java_for, legacy, num
 
 ROOT = env.ROOT
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 OUT = ROOT / "dist"
 WORK = env.CACHE / "work"
 PRIMS = dict(void="V", boolean="Z", byte="B", char="C", short="S", int="I", long="J", float="F", double="D")
@@ -327,7 +327,7 @@ def preprocess(text, loader, mc):
 def resources(loader, mc):
     """{path in jar: text}"""
     j = java_for(mc)
-    info = dict(version=VERSION, desc="Borrow emergency items against your max health; repay with XP. 用生命上限借緊急物資,用 XP 贖回。")
+    info = dict(version=VERSION, desc="Get emergency items for XP, or against your max health when you have none. 用 XP 換緊急物資,冇 XP 就用生命上限抵押。")
     if loader == "fabric":
         return {
             "fabric.mod.json": json.dumps({

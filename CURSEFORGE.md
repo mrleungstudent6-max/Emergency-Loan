@@ -1,31 +1,33 @@
 # Emergency Loan 緊急借貸
 
-**No tools? No blocks? Borrow them now, and pay with your own max health.**
+**You died. No tools, no blocks, no XP? Type `/loan`.**
 
-Take an emergency loan of basic supplies by giving up part of your max health, then earn it back with XP.
+Get basic supplies on the spot. If you have XP, it pays. If you don't, you give up part of your **max health** instead, and earn it back with the XP you collect later.
 
-## What you can borrow
+## What you can get
 
-| Command | You get | Max health | XP to repay |
-|---|---|---|---|
-| `/loan borrow pickaxe` | 1 Iron Pickaxe | -3 | 300 |
-| `/loan borrow axe` | 1 Iron Axe | -3 | 300 |
-| `/loan borrow wood` | 64 Oak Planks | -2 | 200 |
-| `/loan borrow dirt` | 64 Dirt | -1 | 100 |
+| Item | Price in XP | Without XP |
+|---|---|---|
+| 1 Iron Pickaxe | 300 | -3 max health |
+| 1 Iron Axe | 300 | -3 max health |
+| 64 Oak Planks | 200 | -2 max health |
+| 64 Dirt | 100 | -1 max health |
 
 1 max health = 1 HP = half a heart. Players normally have 20.
 
 ## How to use
 
-- `/loan` opens a clickable chat menu
-- `/loan repay <XP>` repays part of your debt (1 XP point = 0.01 max health)
-- `/loan repay all` repays as much as your XP allows
+Type `/loan` and click **[Borrow]**. That's it.
+
+You can also type `/loan borrow pickaxe`, `axe`, `wood` or `dirt`.
 
 ## Rules
 
+- XP pays first. Only the part it cannot cover is taken from your max health (1 XP point = 0.01 max health).
+- While you owe max health, XP you earn buys it back **automatically**. There is no repay command. Your XP bar stays empty until the loan is cleared.
 - You always keep at least 2 max health (1 heart).
 - Dying, logging out or restarting the server does not clear your debt.
-- XP is counted in points, not levels, and you are never charged more than you owe.
+- XP is counted in points, not levels.
 - If your inventory is full, the items drop at your feet.
 
 ## Installation
@@ -37,46 +39,27 @@ Take an emergency loan of basic supplies by giving up part of your max health, t
 ## Configuration
 
 Edit `config/emergency_loan.properties` to change items, amounts, prices, the XP rate and the minimum health.
-**Messages are in Traditional Chinese by default. For English, set `language=en_us`** and restart.
+Messages are in English by default. For Traditional Chinese, set `language=zh_tw`.
 
 ---
 
 # 中文介紹
 
-**冇工具?冇方塊?即刻借,用自己嘅生命上限做抵押。**
+**死咗,冇工具、冇方塊、冇 XP?打 `/loan`。**
 
-用部分生命上限換取緊急物資,之後儲 XP 贖回。
+有 XP 就直接用 XP 畀;冇 XP 就用部分**生命上限**抵押,之後賺到嘅 XP 會自動贖回。
 
-## 可以借咩
+| 物品 | 用 XP 畀 | 冇 XP |
+|---|---|---|
+| 鐵鎬 ×1 | 300 | -3 生命上限 |
+| 鐵斧 ×1 | 300 | -3 生命上限 |
+| 橡木材 ×64 | 200 | -2 生命上限 |
+| 泥土 ×64 | 100 | -1 生命上限 |
 
-| 指令 | 借到 | 生命上限 | 贖回 XP |
-|---|---|---|---|
-| `/loan borrow pickaxe` | 鐵鎬 ×1 | -3 | 300 |
-| `/loan borrow axe` | 鐵斧 ×1 | -3 | 300 |
-| `/loan borrow wood` | 橡木材 ×64 | -2 | 200 |
-| `/loan borrow dirt` | 泥土 ×64 | -1 | 100 |
-
-1 生命上限 = 1 HP = 半粒心,玩家一般有 20。
-
-## 點樣用
-
-- `/loan`:打開可以直接撳嘅聊天選單
-- `/loan repay <XP>`:還一部分(1 點 XP = 0.01 生命上限)
-- `/loan repay all`:用手上嘅 XP 盡量還
-
-## 規則
-
-- 借完最少會剩返 2 生命上限(1 粒心)。
+- 打 `/loan`,撳 **[Borrow]** 就得。
+- 先扣 XP,唔夠嘅部分先扣生命上限(1 點 XP = 0.01 生命上限)。
+- 欠住嗰陣,賺到嘅 XP 會自動贖回,唔使打指令;還清之前 XP 儲唔起。
+- 最少會剩返 2 生命上限(1 粒心)。
 - 死亡、登出或者重開 server 都唔會清債。
-- XP 計點數,唔係等級,亦唔會多扣。
-- 背包滿咗,物品會跌喺腳邊。
-
-## 安裝
-
-- 下載同你 loader 同 Minecraft 版本一樣嘅檔案。
-- 多人遊戲只需要 server 裝;單人遊戲就裝喺自己部機。
-- 唔需要 Fabric API。
-
-## 設定
-
-喺 `config/emergency_loan.properties` 可以改物品、數量、價錢、XP 比率同最低生命上限。
+- 多人遊戲只需要 server 裝,唔需要 Fabric API。
+- 預設係英文;想用中文,喺 `config/emergency_loan.properties` 設定 `language=zh_tw`。

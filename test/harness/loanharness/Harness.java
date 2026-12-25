@@ -128,11 +128,9 @@ public final class Harness {
         loan(server, "borrow dirt");
         state(2, 0);
         check("dirt refused", count(Items.DIRT), 64);
-        loan(server, "repay 10");
-        state(2, 0);
         player.giveExperiencePoints(350);
-        loan(server, "repay 150");
-        state(3.5, 200);
+        ticks();
+        state(5.5, 0);
     }
 
     /** Death, then log out. */
@@ -141,24 +139,23 @@ public final class Harness {
         player = server.getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
         check("fresh body", player.getMaxHealth(), 20);
         ticks();
-        check("max health after death", player.getMaxHealth(), 3.5);
+        check("max health after death", player.getMaxHealth(), 5.5);
         server.getPlayerList().remove(player);
     }
 
     /** After a server restart. */
     private static void three(MinecraftServer server) throws Exception {
         join(server);
-        check("max health after restart", player.getMaxHealth(), 3.5);
-        int before = (int) xp();
+        check("max health after restart", player.getMaxHealth(), 5.5);
         player.giveExperiencePoints(5000);
-        loan(server, "repay all");
-        state(20, before + 3350);
+        ticks();
+        state(20, 3550);
         player.getInventory().clearContent();
         for (int i = 0; i < 36; i++) {
             player.getInventory().add(new ItemStack(Items.STONE, 64));
         }
         loan(server, "borrow pickaxe");
-        state(17, before + 3350);
+        state(20, 3250);
         check("pickaxe in full inventory", count(Items.IRON_PICKAXE), 0);
     }
 

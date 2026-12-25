@@ -134,28 +134,36 @@ async function play (s, launch, version, port, n, spoof) {
   const count = name => bot.inventory.items().filter(i => i.name === name).reduce((a, i) => a + i.count, 0)
   const has = (name, c) => until(`${c} ${name}`, () => count(name) === c || count(name))
 
+  const xp = v => { s.cmd(old ? `xp ${v} Bot` : `xp add Bot ${v} points`) }
+  const hasXp = v => until(`${v} xp`, () => points(bot) === v || points(bot))
+
   await health(20)
-  await say('/loan', '緊急借貸')
-  await until('menu lists 4 offers', () => (bot.said.match(/\[借\]/g) || []).length === 4 || bot.said)
-  await say('/loan borrow pickaxe', '共欠 3'); await health(17); await has('iron_pickaxe', 1)
-  await say('/loan borrow axe', '共欠 6'); await health(14); await has('iron_axe', 1)
-  await say('/loan borrow wood', '共欠 8'); await health(12); await has(old ? 'planks' : 'oak_planks', 64)
-  await say('/loan borrow dirt', '共欠 9'); await health(11); await has('dirt', 64)
-  for (const [i, h] of [8, 5, 2].entries()) { await say('/loan borrow pickaxe', `共欠 ${12 + i * 3}`); await health(h) }
-  await say('/loan borrow dirt', '生命上限唔夠'); await health(2); await has('dirt', 64); await has('iron_pickaxe', 4)
-  await say('/loan repay 10', '冇 XP')
-  s.cmd(old ? 'xp 350 Bot' : 'xp add Bot 350 points'); await until('350 xp', () => points(bot) === 350 || points(bot))
-  await say('/loan repay 150', '尚欠 16.5'); await until('200 xp', () => points(bot) === 200 || points(bot))
-  await health(3.5)
-  // Spend the rest too, so that no XP orbs from the death below disturb the later counts.
-  await say('/loan repay 999', '尚欠 14.5'); await until('0 xp', () => points(bot) === 0 || points(bot)); await health(5.5)
+  await say('/loan', 'Emergency Loan')
+  await until('menu lists 4 offers', () => (bot.said.match(/\[Borrow\]/g) || []).length === 4 || bot.said)
+
+  // With XP the item is simply paid for; with too little, only the rest comes off max health.
+  xp(120); await hasXp(120)
+  await say('/loan borrow dirt', '-100 XP. Total owed: 0'); await health(20); await hasXp(20); await has('dirt', 64)
+  await say('/loan borrow dirt', '-20 XP, max health -0.8. Total owed: 0.8'); await health(19.2); await hasXp(0); await has('dirt', 128)
+  bot.said = ''; xp(80); await until('repaid message', () => bot.said.includes('Loan repaid')); await hasXp(0)
+  s.cmd(old ? `effect Bot ${n < 10800 ? 6 : 'minecraft:instant_health'} 1 5` : 'effect give Bot minecraft:instant_health 1 5'); await health(20)
+
+  await say('/loan borrow pickaxe', 'Total owed: 3'); await health(17); await has('iron_pickaxe', 1)
+  await say('/loan borrow axe', 'Total owed: 6'); await health(14); await has('iron_axe', 1)
+  await say('/loan borrow wood', 'Total owed: 8'); await health(12); await has(old ? 'planks' : 'oak_planks', 64)
+  await say('/loan borrow dirt', 'Total owed: 9'); await health(11); await has('dirt', 192)
+  for (const [i, h] of [8, 5, 2].entries()) { await say('/loan borrow pickaxe', `Total owed: ${12 + i * 3}`); await health(h) }
+  await say('/loan borrow dirt', 'Not enough'); await health(2); await has('dirt', 192); await has('iron_pickaxe', 4)
+
+  // XP earned while in debt is taken automatically.
+  xp(350); await sleep(500); s.cmd(old ? `effect Bot ${n < 10800 ? 6 : 'minecraft:instant_health'} 1 5` : 'effect give Bot minecraft:instant_health 1 5'); await health(5.5); await hasXp(0); await say('/loan', 'Max health owed: 14.5')
 
   // Dying does not clear the debt.
   let respawned = false; bot.once('respawn', () => { respawned = true })
   if (n < 10800) { s.cmd('op Bot'); await sleep(500); bot.chat('/kill') } else s.cmd('kill Bot')
   await until('respawn', () => respawned)
   await sleep(1500); await health(5.5)
-  await say('/loan', '已抵押生命上限: 14.5')
+  await say('/loan', 'Max health owed: 14.5')
 
   // Neither does a server restart.
   bot.quit(); await sleep(500); await s.stop()
@@ -163,17 +171,15 @@ async function play (s, launch, version, port, n, spoof) {
   try {
     bot = await join(port, version, spoof)
     await health(5.5)
-    await say('/loan', '已抵押生命上限: 14.5')
-    const before = points(bot)
-    s.cmd(old ? 'xp 5000 Bot' : 'xp add Bot 5000 points'); await until('5000 xp', () => points(bot) === before + 5000 || points(bot))
-    await say('/loan repay all', '尚欠 0'); await until('cost 1450 xp', () => points(bot) === before + 3550 || points(bot))
+    await say('/loan', 'Max health owed: 14.5')
+    await hasXp(0); xp(5000); await hasXp(3550)
     s.cmd(old ? `effect Bot ${n < 10800 ? 6 : 'minecraft:instant_health'} 1 5` : 'effect give Bot minecraft:instant_health 1 5'); await health(20)
-    await say('/loan repay all', '你冇欠債')
+    await say('/loan', 'Max health owed: 0 ')
 
     // A full inventory drops the item instead of eating it.
     s.cmd('clear Bot'); for (let i = 0; i < 36; i++) s.cmd('give Bot minecraft:stone 64'); await has('stone', 2304)
     let drops = 0; const seen = []; bot.on('entitySpawn', e => { seen.push(e.name + '/' + e.displayName); if (/^item([_ ]stack)?$/i.test(e.name || e.displayName)) drops++ })
-    await say('/loan borrow pickaxe', '共欠 3'); await health(17)
+    await say('/loan borrow pickaxe', '-300 XP. Total owed: 0'); await health(20); await hasXp(3250)
     await until('item dropped', () => drops === 1 || `${drops}, saw ${seen}`)
     bot.quit()
   } finally { await s.stop() }
@@ -192,9 +198,11 @@ async function playMock (s, launch) {
   s = launch(); await s.ready(); await step('three'); await sleep(2000); await step('four')
 }
 
+const modVersion = /^VERSION = "(.+)"/m.exec(fs.readFileSync(path.join(root, 'tools/build.py'), 'utf8'))[1]
+
 async function test ([loader, mc, java, n], port) {
   const dir = path.join(cache, 'servers', `${loader}-${mc}`)
-  const jar = fs.readdirSync(path.join(root, 'dist')).find(f => f.endsWith(`+${loader}-${mc}.jar`))
+  const jar = fs.readdirSync(path.join(root, 'dist')).find(f => f.endsWith(`-${modVersion}+${loader}-${mc}.jar`))
   if (!jar) throw new Error('jar not built')
   let protocol, spoof
   let known = [mc === '1.8' ? '1.8.8' : mc]

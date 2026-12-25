@@ -76,8 +76,11 @@ public final class LegacyMod {
     public void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase == TickEvent.Phase.END && event.player instanceof EntityPlayerMP && event.player.isEntityAlive()) {
             EntityPlayerMP player = (EntityPlayerMP) event.player;
-            debt(player);
+            int debt = debt(player);
             clampHealth(player);
+            if (debt > 0) {
+                collect(player, debt);
+            }
         }
     }
 
@@ -89,7 +92,7 @@ public final class LegacyMod {
 
         @Override
         public String getUsage(ICommandSender sender) {
-            return "/loan [borrow <item> | repay <xp|all>]";
+            return "/loan [borrow <item>]";
         }
 
         @Override
@@ -148,11 +151,8 @@ public final class LegacyMod {
             List<String> all = new ArrayList<>();
             if (args.length == 1) {
                 all.add("borrow");
-                all.add("repay");
             } else if (args.length == 2 && args[0].equals("borrow")) {
                 all.addAll(config.offers.keySet());
-            } else if (args.length == 2 && args[0].equals("repay")) {
-                all.add("all");
             }
             all.removeIf(s -> !s.startsWith(args[args.length - 1]));
             return all;
@@ -168,8 +168,6 @@ public final class LegacyMod {
                 menu(player);
             } else if (args.length == 2 && args[0].equals("borrow") && config.offers.containsKey(args[1])) {
                 borrow(player, config.offers.get(args[1]));
-            } else if (args.length == 2 && args[0].equals("repay") && args[1].matches("all|0*[1-9][0-9]{0,8}")) {
-                repay(player, args[1].equals("all") ? Integer.MAX_VALUE : Integer.parseInt(args[1]));
             } else {
                 fail(player, getUsage(sender));
             }
@@ -180,19 +178,18 @@ public final class LegacyMod {
         int debt = debt(player);
         player.sendMessage(text(t("=== 緊急借貸 ===", "=== Emergency Loan ==="), GOLD));
         player.sendMessage(text(t("已抵押生命上限: ", "Max health owed: ") + hp(debt)
-            + t(" | 還清需要 ", " | XP to clear: ") + xpFor(debt) + t(" XP | 你有 ", " | You have: ") + totalXp(player) + " XP", GRAY));
+            + t(" | 你有 ", " | You have: ") + totalXp(player) + " XP", GRAY));
         for (LoanConfig.Offer offer : config.offers.values()) {
             ItemStack stack = stack(offer);
             if (stack != null) {
                 player.sendMessage(button(t("[借] ", "[Borrow] "), "/loan borrow " + offer.name, GREEN)
                     .appendSibling(name(stack))
-                    .appendSibling(text(" x" + offer.count + "  -" + hp(offer.cost) + t(" 生命上限", " max health")
-                        + " (" + xpFor(offer.cost) + " XP)", RED)));
+                    .appendSibling(text(" x" + offer.count + "  " + xpFor(offer.cost) + t(" XP 或 -", " XP or -") + hp(offer.cost)
+                    + t(" 生命上限", " max health"), RED)));
             }
         }
         if (debt > 0) {
-            player.sendMessage(button(t("[全部還清]", "[Repay all]"), "/loan repay all", AQUA)
-                .appendSibling(text(t("  或者用 /loan repay <XP>", "  or use /loan repay <XP>"), GRAY)));
+            player.sendMessage(text(t("之後賺到嘅 XP 會自動贖回生命上限。", "XP you earn now buys your max health back automatically."), AQUA));
         }
     }
 
@@ -205,12 +202,19 @@ public final class LegacyMod {
         int debt = debt(player);
         IAttributeInstance health = maxHealth(player);
         int limit = (int) Math.round(Math.min(health.getBaseValue(), health.getAttributeValue() + debt / 100.0) * 100);
-        if (limit - debt - offer.cost < config.minMaxHealth) {
-            fail(player, t("生命上限唔夠抵押,最少要剩返 ", "Not enough max health; you must keep at least ")
+        // XP pays first; only what it cannot cover is taken from max health.
+        int have = totalXp(player);
+        int paid = (int) Math.min(offer.cost, (long) have * config.healthPerXp);
+        int loan = offer.cost - paid;
+        if (loan > 0 && limit - debt - loan < config.minMaxHealth) {
+            fail(player, t("XP 同生命上限都唔夠,最少要剩返 ", "Not enough XP or max health; you must keep at least ")
                 + hp(config.minMaxHealth) + t("。", "."));
             return;
         }
-        setDebt(player, debt + offer.cost);
+        if (paid > 0) {
+            setTotalXp(player, have - xpFor(paid));
+        }
+        setDebt(player, debt + loan);
         //#if MC >= 10900
         ITextComponent name = name(stack);
         //#else
@@ -227,27 +231,27 @@ public final class LegacyMod {
         }
         player.inventoryContainer.detectAndSendChanges();
         player.sendMessage(text(t("已借 ", "Borrowed "), GREEN).appendSibling(name)
-            .appendSibling(text(" x" + offer.count + t(",生命上限 -", ", max health -") + hp(offer.cost)
-                + t("。共欠 ", ". Total owed: ") + hp(debt + offer.cost), GREEN)));
+            .appendSibling(text(" x" + offer.count + (paid > 0 ? ", -" + xpFor(paid) + " XP" : "")
+                + (loan > 0 ? t(", 生命上限 -", ", max health -") + hp(loan) : "")
+                + t("。共欠 ", ". Total owed: ") + hp(debt + loan), GREEN)));
     }
 
-    private static void repay(EntityPlayerMP player, int xp) {
-        int debt = debt(player);
-        if (debt == 0) {
-            fail(player, t("你冇欠債。", "You have no debt."));
+    /** While something is owed, every bit of XP goes straight into buying max health back. */
+    private static void collect(EntityPlayerMP player, int debt) {
+        if (player.experienceLevel == 0 && player.experience <= 0) {
             return;
         }
         int have = totalXp(player);
-        int spend = Math.min(Math.min(xp, have), xpFor(debt));
+        int spend = Math.min(have, xpFor(debt));
         if (spend <= 0) {
-            fail(player, t("你冇 XP 可以還。", "You have no XP to repay with."));
             return;
         }
-        int restored = (int) Math.min(debt, (long) spend * config.healthPerXp);
+        int left = debt - (int) Math.min(debt, (long) spend * config.healthPerXp);
         setTotalXp(player, have - spend);
-        setDebt(player, debt - restored);
-        player.sendMessage(text(t("用咗 ", "Spent ") + spend + t(" XP,贖回生命上限 +", " XP, max health +") + hp(restored)
-            + t("。尚欠 ", ". Still owed: ") + hp(debt - restored), AQUA));
+        setDebt(player, left);
+        if (left == 0) {
+            player.sendMessage(text(t("已還清,生命上限全部返晒嚟!", "Loan repaid. Your max health is fully restored!"), AQUA));
+        }
     }
 
     // ---- debt ----

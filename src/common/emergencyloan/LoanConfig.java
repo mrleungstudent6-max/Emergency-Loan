@@ -31,10 +31,10 @@ public final class LoanConfig {
         "# Emergency Loan 緊急借貸",
         "# 1 生命上限 = 1 HP = 半粒心 / 1 max health = 1 HP = half a heart",
         "",
-        "# zh_tw / en_us",
-        "language=zh_tw",
+        "# en_us / zh_tw",
+        "language=en_us",
         "",
-        "# 每 1 點 XP 贖回幾多生命上限 (最少 0.01) / max health restored per XP point (at least 0.01)",
+        "# 每 1 點 XP 值幾多生命上限 (最少 0.01) / how much max health one XP point is worth (at least 0.01)",
         "health_per_xp=0.01",
         "",
         "# 借貸後最少要剩返幾多生命上限 (最少 1) / a loan may never take you below this (at least 1)",
@@ -51,7 +51,7 @@ public final class LoanConfig {
         "offer.dirt=minecraft:dirt,64,1",
         "");
 
-    public boolean english;
+    public boolean english = true;
     public int healthPerXp = 1;
     public int minMaxHealth = 200;
     public final Map<String, Offer> offers = new LinkedHashMap<>();
